@@ -35,6 +35,7 @@ export async function GET(request) {
         code: rawCode,
         sourceCode: quote.reutersCode,
         price: quote.regularClose,
+        previousClose: quote.previousClose,
       });
     }
 

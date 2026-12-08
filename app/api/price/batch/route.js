@@ -51,6 +51,7 @@ const fetchPrice = async (rawCode) => {
           code: rawCode,
           sourceCode: quote.reutersCode,
           price: quote.regularClose,
+          previousClose: quote.previousClose,
           preOpen: quote.preOpen,
           regularOpen: quote.regularOpen,
           marketState: quote.marketState,
