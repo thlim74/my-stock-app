@@ -8,6 +8,11 @@ const INVESTORS = [
   { key: "individual", label: "개인", tone: "text-sky-600" },
 ];
 
+const SUMMARY_INVESTORS = [
+  ...INVESTORS,
+  { key: "otherCorporation", label: "기타", tone: "text-emerald-600" },
+];
+
 const PERIODS = [
   { key: "fiveDays", label: "5거래일 누적" },
   { key: "twentyDays", label: "20거래일 누적" },
@@ -94,6 +99,54 @@ const formatAsOf = (asOf, time) => {
   return time ? `${label} 기준` : `${label} 기준 (마감/집계)`;
 };
 
+const IntradaySparkline = ({ label, tone, values }) => {
+  const points = values
+    .map((point) => ({ time: point.time, value: Number(point.values?.[label]) }))
+    .filter((point) => Number.isFinite(point.value));
+  const valuesOnly = points.map((point) => point.value / 100);
+
+  if (valuesOnly.length < 2) {
+    return (
+      <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <p className={`text-xs font-black ${tone}`}>{SUMMARY_INVESTORS.find((item) => item.key === label)?.label}</p>
+        <p className="mt-7 text-center text-[11px] font-bold text-slate-400">추이 데이터 수집 중</p>
+      </article>
+    );
+  }
+
+  const min = Math.min(...valuesOnly, 0);
+  const max = Math.max(...valuesOnly, 0);
+  const range = max - min || 1;
+  const coordinates = valuesOnly
+    .map((value, index) => {
+      const x = 8 + (index / (valuesOnly.length - 1)) * 264;
+      const y = 72 - ((value - min) / range) * 60;
+      return `${x},${y}`;
+    })
+    .join(" ");
+  const zeroY = 72 - ((0 - min) / range) * 60;
+  const latest = valuesOnly.at(-1);
+  const positive = latest >= 0;
+  const labelText = SUMMARY_INVESTORS.find((item) => item.key === label)?.label;
+
+  return (
+    <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-xs font-black ${tone}`}>{labelText}</p>
+        <p className={`text-xs font-black ${positive ? "text-rose-500" : "text-blue-500"}`}>{formatKisAmount(points.at(-1).value)}</p>
+      </div>
+      <svg viewBox="0 0 280 84" className="mt-2 h-20 w-full" role="img" aria-label={`${labelText} 시간별 순매수 추이`}>
+        <line x1="8" x2="272" y1={zeroY} y2={zeroY} stroke="#cbd5e1" strokeDasharray="3 3" />
+        <polyline points={coordinates} fill="none" stroke={positive ? "#e11d48" : "#2563eb"} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      <div className="flex justify-between text-[9px] font-bold text-slate-400">
+        <span>{formatKstTime(points[0].time)}</span>
+        <span>{formatKstTime(points.at(-1).time)}</span>
+      </div>
+    </article>
+  );
+};
+
 export default function InvestorTrendsTab({
   data,
   loading,
@@ -136,6 +189,23 @@ export default function InvestorTrendsTab({
   // The top row is always the latest day-to-date total; remaining rows are
   // independent five-minute changes so both views are available together.
   const rowsToDisplay = [...cumulativeRow, ...intervalRows];
+  const chartSnapshots = [...(intraday?.history || [])]
+    .sort((a, b) => new Date(a.captured_at) - new Date(b.captured_at))
+    .map((snapshot) => ({ time: snapshot.captured_at, values: snapshot.net_values || {} }));
+  if (intraday?.netValues && intraday?.fetchedAt) {
+    const last = chartSnapshots.at(-1);
+    if (!last || last.time !== intraday.fetchedAt) {
+      chartSnapshots.push({ time: intraday.fetchedAt, values: intraday.netValues });
+    }
+  }
+
+  const summaryAmount = (key) => {
+    if (key === "otherCorporation") {
+      const raw = intraday?.netValues?.otherCorporation ?? latestSnapshot?.net_values?.otherCorporation;
+      return Number(raw || 0) * 1_000_000;
+    }
+    return Number(trend?.today?.[key] || 0);
+  };
 
   return (
     <section className="space-y-3 sm:space-y-5">
@@ -203,24 +273,24 @@ export default function InvestorTrendsTab({
                     <tr>
                       <th rowSpan="2" colSpan="2" className="sticky left-0 z-30 bg-slate-900 px-3 py-2 text-center font-black">구분</th>
                       {KIS_COLUMNS.slice(0, 3).map(([, label]) => (
-                        <th key={label} rowSpan="2" className="px-2 py-2 font-black whitespace-nowrap">{label}</th>
+                        <th key={label} rowSpan="2" className="px-2 py-2 text-center font-black whitespace-nowrap">{label}</th>
                       ))}
                       <th colSpan={KIS_COLUMNS.length - 4} className="px-2 py-1 text-center font-black">기관</th>
                       <th rowSpan="2" className="px-2 py-2 font-black whitespace-nowrap">기타</th>
                     </tr>
                     <tr>
                       {KIS_COLUMNS.slice(3, -1).map(([, label]) => (
-                        <th key={label} className="px-2 py-2 font-black whitespace-nowrap">{label}</th>
+                        <th key={label} className="px-2 py-2 text-center font-black whitespace-nowrap">{label}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {rowsToDisplay.map((row) => {
                       const isCumulative = row.session === "누적";
-                      const rowBackground = isCumulative ? "bg-cyan-950" : "bg-slate-950";
+                      const rowBackground = isCumulative ? "bg-white" : "bg-slate-950";
                       return (
                       <tr key={`${row.session || "interval"}-${row.time}`} className={`border-t border-white/10 ${rowBackground} ${isCumulative ? "sticky top-[64px] z-20" : ""}`}>
-                        <th className={`sticky left-0 ${isCumulative ? "z-30" : "z-10"} px-3 py-2 text-center font-bold text-slate-200 ${rowBackground}`}>{isCumulative ? "-" : formatKstTime(row.time)}</th>
+                        <th className={`sticky left-0 ${isCumulative ? "z-30 text-slate-800" : "z-10 text-slate-200"} px-3 py-2 text-center font-bold ${rowBackground}`}>{isCumulative ? "-" : formatKstTime(row.time)}</th>
                         <td className={`px-2 py-2 text-center font-bold ${isCumulative ? "text-amber-200" : "text-cyan-200"}`}>{row.session || getSessionLabel(row.time)}</td>
                         {KIS_COLUMNS.map(([key]) => (
                           <td key={key} className={`px-2 py-2 font-black ${row.values[key] === null ? "text-slate-500" : amountTone(row.values[key])}`}>
@@ -243,9 +313,9 @@ export default function InvestorTrendsTab({
             ) : null}
           </section>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {INVESTORS.map((investor) => {
-              const amount = trend.today?.[investor.key] || 0;
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            {SUMMARY_INVESTORS.map((investor) => {
+              const amount = summaryAmount(investor.key);
               return (
                 <article key={investor.key} className="rounded-xl border border-slate-200 bg-white p-2.5 text-center shadow-sm sm:rounded-2xl sm:p-5">
                   <p className={`text-[11px] font-black sm:text-sm ${investor.tone}`}>{investor.label}</p>
@@ -256,6 +326,18 @@ export default function InvestorTrendsTab({
             })}
           </div>
 
+          <section className="rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-sm sm:p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-800 sm:text-base">시간별 순매수 추이</h3>
+              <p className="text-[10px] font-bold text-slate-500">누적 · 억원</p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 sm:gap-3">
+              {SUMMARY_INVESTORS.map((investor) => (
+                <IntradaySparkline key={investor.key} label={investor.key} tone={investor.tone} values={chartSnapshots} />
+              ))}
+            </div>
+          </section>
+
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:block sm:px-5 sm:py-4">
               <h3 className="text-sm font-black text-slate-800 sm:text-base">누적 순매수</h3>
@@ -265,8 +347,8 @@ export default function InvestorTrendsTab({
               <table className="w-full table-fixed text-center text-[12px] sm:text-sm">
                 <thead className="bg-slate-900 text-white">
                   <tr>
-                    <th className="px-2 py-2 text-left text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">기간</th>
-                    {INVESTORS.map((investor) => <th key={investor.key} className="px-1 py-2 text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">{investor.label}</th>)}
+                    <th className="px-2 py-2 text-center text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">기간</th>
+                    {INVESTORS.map((investor) => <th key={investor.key} className="px-1 py-2 text-center text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">{investor.label}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -274,7 +356,7 @@ export default function InvestorTrendsTab({
                     const values = trend[period.key] || {};
                     return (
                       <tr key={period.key} className="border-t border-slate-100">
-                        <td className="px-2 py-2.5 text-left font-black text-slate-800 sm:px-5 sm:py-4"><span className="sm:hidden">{period.key === "fiveDays" ? "5일" : "20일"}</span><span className="hidden sm:inline">{period.label}</span></td>
+                        <td className="px-2 py-2.5 text-center font-black text-slate-800 sm:px-5 sm:py-4"><span className="sm:hidden">{period.key === "fiveDays" ? "5일" : "20일"}</span><span className="hidden sm:inline">{period.label}</span></td>
                         {INVESTORS.map((investor) => <td key={investor.key} className={`px-1 py-2.5 text-[13px] font-black whitespace-nowrap sm:px-5 sm:py-4 sm:text-sm ${amountTone(values[investor.key])}`}>{formatAmount(values[investor.key])}</td>)}
                       </tr>
                     );
@@ -293,14 +375,14 @@ export default function InvestorTrendsTab({
               <table className="w-full table-fixed text-center text-[12px] sm:text-sm">
                 <thead className="bg-slate-900 text-white">
                   <tr>
-                    <th className="px-2 py-2 text-left text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">일자</th>
-                    {INVESTORS.map((investor) => <th key={investor.key} className="px-1 py-2 text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">{investor.label}</th>)}
+                    <th className="px-2 py-2 text-center text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">일자</th>
+                    {INVESTORS.map((investor) => <th key={investor.key} className="px-1 py-2 text-center text-[11px] font-black sm:px-5 sm:py-3 sm:text-xs">{investor.label}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {(trend.daily || []).map((day) => (
                     <tr key={day.date} className="border-t border-slate-100">
-                      <td className="px-2 py-2 text-left font-black text-slate-800 sm:px-5 sm:py-4">{formatDate(day.date)}</td>
+                      <td className="px-2 py-2 text-center font-black text-slate-800 sm:px-5 sm:py-4">{formatDate(day.date)}</td>
                       {INVESTORS.map((investor) => <td key={investor.key} className={`px-1 py-2 text-[13px] font-black whitespace-nowrap sm:px-5 sm:py-4 sm:text-sm ${amountTone(day[investor.key])}`}>{formatAmount(day[investor.key])}</td>)}
                     </tr>
                   ))}
