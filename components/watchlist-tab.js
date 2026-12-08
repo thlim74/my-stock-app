@@ -99,13 +99,13 @@ export default function WatchlistTab({
               const positive = Number(price) >= Number(previousClose);
 
               return (
-                <article key={stock.id} className="flex min-h-14 items-center justify-between gap-3 py-2.5">
-                  <p className="min-w-0 break-keep text-[14px] font-black tracking-tight text-slate-900 sm:text-base">{stock.name || stock.ticker}</p>
-                  <div className="flex shrink-0 items-center gap-2 text-right">
-                    <div>
-                      <p className="whitespace-nowrap text-[14px] font-black text-slate-800 sm:text-[15px]">{formatValue(price, stock.market)}</p>
-                      <p className={`mt-0.5 text-[10px] font-black ${!priceAvailable ? "text-slate-400" : positive ? "text-rose-500" : "text-blue-500"}`}>{rate}</p>
-                    </div>
+                <article key={stock.id} className="flex min-h-14 items-center gap-3 py-2.5 sm:grid sm:grid-cols-[42%_30%_28%]">
+                  <p className="min-w-0 flex-1 break-keep text-[14px] font-black tracking-tight text-slate-900 sm:text-base">{stock.name || stock.ticker}</p>
+                  <div className="shrink-0 text-right sm:justify-self-start sm:text-left">
+                    <p className="whitespace-nowrap text-[14px] font-black text-slate-800 sm:text-[15px]">{formatValue(price, stock.market)}</p>
+                    <p className={`mt-0.5 text-[10px] font-black ${!priceAvailable ? "text-slate-400" : positive ? "text-rose-500" : "text-blue-500"}`}>{rate}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 sm:justify-self-end">
                     <div className="flex flex-col text-[10px] font-black">
                       <button onClick={() => onMove(stock.id, -1)} disabled={index === 0} className="text-slate-500 hover:text-slate-900 disabled:opacity-20">위</button>
                       <button onClick={() => onMove(stock.id, 1)} disabled={index === watchlist.length - 1} className="text-slate-500 hover:text-slate-900 disabled:opacity-20">아래</button>
