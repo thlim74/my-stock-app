@@ -120,11 +120,14 @@ const IntradayCombinedChart = ({ values }) => {
   const zeroY = 92 - ((0 - min) / range) * 76;
   const chartLeft = 52;
   const chartRight = 310;
+  const pointY = (point, key) => {
+    const value = Number(point.values?.[key]) / 100;
+    return 92 - ((value - min) / range) * 76;
+  };
   const linePoints = (key) => points
     .map((point, index) => {
-      const value = Number(point.values?.[key]) / 100;
       const x = chartLeft + (index / (points.length - 1)) * (chartRight - chartLeft);
-      const y = 92 - ((value - min) / range) * 76;
+      const y = pointY(point, key);
       return `${x},${y}`;
     })
     .join(" ");
@@ -136,7 +139,7 @@ const IntradayCombinedChart = ({ values }) => {
           <text
             key={investor.key}
             x="2"
-            y={20 + index * 22}
+            y={pointY(points[0], investor.key) + 3}
             fill={CHART_COLORS[index]}
             fontSize="9"
             fontWeight="800"
