@@ -118,10 +118,12 @@ const IntradayCombinedChart = ({ values }) => {
   const max = Math.max(...allValues, 0);
   const range = max - min || 1;
   const zeroY = 92 - ((0 - min) / range) * 76;
+  const chartLeft = 52;
+  const chartRight = 310;
   const linePoints = (key) => points
     .map((point, index) => {
       const value = Number(point.values?.[key]) / 100;
-      const x = 10 + (index / (points.length - 1)) * 300;
+      const x = chartLeft + (index / (points.length - 1)) * (chartRight - chartLeft);
       const y = 92 - ((value - min) / range) * 76;
       return `${x},${y}`;
     })
@@ -129,16 +131,20 @@ const IntradayCombinedChart = ({ values }) => {
 
   return (
     <>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] font-black">
+      <svg viewBox="0 0 320 104" className="h-36 w-full" role="img" aria-label="외국인, 기관, 개인, 기타 시간별 순매수 추이">
         {SUMMARY_INVESTORS.map((investor, index) => (
-          <span key={investor.key} className="flex items-center gap-1 text-slate-600">
-            <i className="h-2 w-2 rounded-full" style={{ backgroundColor: CHART_COLORS[index] }} />
+          <text
+            key={investor.key}
+            x="2"
+            y={20 + index * 22}
+            fill={CHART_COLORS[index]}
+            fontSize="9"
+            fontWeight="800"
+          >
             {investor.label}
-          </span>
+          </text>
         ))}
-      </div>
-      <svg viewBox="0 0 320 104" className="mt-2 h-36 w-full" role="img" aria-label="외국인, 기관, 개인, 기타 시간별 순매수 추이">
-        <line x1="10" x2="310" y1={zeroY} y2={zeroY} stroke="#94a3b8" strokeDasharray="4 4" />
+        <line x1={chartLeft} x2={chartRight} y1={zeroY} y2={zeroY} stroke="#94a3b8" strokeDasharray="4 4" />
         {SUMMARY_INVESTORS.map((investor, index) => (
           <polyline key={investor.key} points={linePoints(investor.key)} fill="none" stroke={CHART_COLORS[index]} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}
