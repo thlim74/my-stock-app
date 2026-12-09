@@ -5,10 +5,22 @@ import { fetchKisMarketInvestorTime } from "@/lib/kis-market-investor";
 const KIS_REQUEST_INTERVAL_MS = 1100;
 let lastKisRequestAt = 0;
 
-const isCronRequest = (request) => {
-  const secret = process.env.CRON_SECRET;
-  return Boolean(secret) && request.headers.get("authorization") === `Bearer ${secret}`;
+const getCronAuthStatus = (request) => {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret) return "missing-secret";
+
+  const authorization = request.headers.get("authorization")?.trim();
+  return authorization === `Bearer ${secret}` ? "authorized" : "invalid-authorization";
 };
+
+const cronAuthErrorResponse = (status) => NextResponse.json(
+  {
+    error: status === "missing-secret"
+      ? "CRON_SECRET 환경 변수가 Production 배포에 적용되지 않았습니다. Vercel에서 값을 저장한 뒤 Production을 다시 배포해 주세요."
+      : "Cron Authorization 헤더 값이 Production의 CRON_SECRET과 일치하지 않습니다.",
+  },
+  { status: 401 },
+);
 
 const waitForKisRateLimit = async () => {
   const waitMs = Math.max(0, KIS_REQUEST_INTERVAL_MS - (Date.now() - lastKisRequestAt));
@@ -157,8 +169,15 @@ const respondWithSnapshots = async (request, { cron = false } = {}) => {
 };
 
 export async function GET(request) {
-  if (isCronRequest(request)) {
+  const cronAuthStatus = getCronAuthStatus(request);
+  if (cronAuthStatus === "authorized") {
     return respondWithSnapshots(request, { cron: true });
+  }
+
+  // A scheduler supplied an Authorization header, so return a safe diagnostic
+  // instead of treating it as an ordinary browser request requiring sign-in.
+  if (request.headers.has("authorization")) {
+    return cronAuthErrorResponse(cronAuthStatus);
   }
 
   const user = await getCurrentUser();
@@ -169,8 +188,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  if (!isCronRequest(request)) {
-    return NextResponse.json({ error: "자동 수집 권한이 없습니다." }, { status: 401 });
+  const cronAuthStatus = getCronAuthStatus(request);
+  if (cronAuthStatus !== "authorized") {
+    return cronAuthErrorResponse(cronAuthStatus);
   }
   return respondWithSnapshots(request, { cron: true });
 }
