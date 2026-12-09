@@ -5,6 +5,11 @@ import { fetchKisMarketInvestorTime } from "@/lib/kis-market-investor";
 const KIS_REQUEST_INTERVAL_MS = 1100;
 let lastKisRequestAt = 0;
 
+const isCronRequest = (request) => {
+  const secret = process.env.CRON_SECRET;
+  return Boolean(secret) && request.headers.get("authorization") === `Bearer ${secret}`;
+};
+
 const waitForKisRateLimit = async () => {
   const waitMs = Math.max(0, KIS_REQUEST_INTERVAL_MS - (Date.now() - lastKisRequestAt));
   if (waitMs > 0) {
@@ -112,42 +117,35 @@ const storeAndLoadHistory = async (market, netValues) => {
   }
 };
 
-export async function GET(request) {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
-    }
+const collectInvestorSnapshots = async (requestedMarket, { forceRefresh = false } = {}) => {
+  const markets = requestedMarket === "ALL"
+    ? ["KOSPI", "KOSDAQ"]
+    : [requestedMarket === "KOSDAQ" ? "KOSDAQ" : "KOSPI"];
+  const results = [];
 
-    const { searchParams } = new URL(request.url);
-    const requestedMarket = searchParams.get("market");
-    const markets = requestedMarket === "ALL" ? ["KOSPI", "KOSDAQ"] : [requestedMarket === "KOSDAQ" ? "KOSDAQ" : "KOSPI"];
-    const results = [];
-    for (const market of markets) {
-      // Outside the live window, load today's collected history first. When the
-      // page opens after the close with no history, save the API's final
-      // cumulative value once so the day is not blank.
-      const stored = await storeAndLoadHistory(market, null);
-      if (!isKoreanInvestorRefreshWindow()) {
-        if (stored.history.length > 0 || isBeforeKoreanInvestorSession()) {
-          results.push([market, { market, fetchedAt: null, netValues: null, ...stored }]);
-          continue;
-        }
+  for (const market of markets) {
+    const stored = await storeAndLoadHistory(market, null);
+    if (!forceRefresh && !isKoreanInvestorRefreshWindow()) {
+      if (stored.history.length > 0 || isBeforeKoreanInvestorSession()) {
+        results.push([market, { market, fetchedAt: null, netValues: null, ...stored }]);
+        continue;
       }
-      await waitForKisRateLimit();
-      const data = await fetchKisMarketInvestorTime(market);
-      const saved = await storeAndLoadHistory(market, data.netValues);
-      results.push([market, { ...data, ...saved, error: saved.error || stored.error }]);
     }
+    await waitForKisRateLimit();
+    const data = await fetchKisMarketInvestorTime(market);
+    const saved = await storeAndLoadHistory(market, data.netValues);
+    results.push([market, { ...data, ...saved, error: saved.error || stored.error }]);
+  }
 
-    if (requestedMarket === "ALL") {
-      return NextResponse.json(
-        { markets: Object.fromEntries(results) },
-        { headers: { "Cache-Control": "private, no-store" } },
-      );
-    }
+  return requestedMarket === "ALL" ? { markets: Object.fromEntries(results) } : results[0][1];
+};
 
-    return NextResponse.json(results[0][1], {
+const respondWithSnapshots = async (request, { cron = false } = {}) => {
+  try {
+    const { searchParams } = new URL(request.url);
+    const requestedMarket = searchParams.get("market") || "ALL";
+    const data = await collectInvestorSnapshots(requestedMarket, { forceRefresh: cron });
+    return NextResponse.json(data, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
@@ -156,4 +154,23 @@ export async function GET(request) {
       { status: 502 },
     );
   }
+};
+
+export async function GET(request) {
+  if (isCronRequest(request)) {
+    return respondWithSnapshots(request, { cron: true });
+  }
+
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+  }
+  return respondWithSnapshots(request);
+}
+
+export async function POST(request) {
+  if (!isCronRequest(request)) {
+    return NextResponse.json({ error: "자동 수집 권한이 없습니다." }, { status: 401 });
+  }
+  return respondWithSnapshots(request, { cron: true });
 }
