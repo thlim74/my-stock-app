@@ -130,8 +130,8 @@ const IntradayCombinedChart = ({ values }) => {
     .join(" ");
 
   return (
-    <>
-      <div className="flex flex-col items-start gap-1 text-[10px] font-black">
+    <div className="relative">
+      <div className="absolute left-[27%] top-[45%] z-10 flex -translate-y-1/2 flex-col items-start gap-1 text-[10px] font-black max-sm:left-3 max-sm:top-3 max-sm:translate-y-0">
         {SUMMARY_INVESTORS.map((investor, index) => (
           <span key={investor.key} className="flex items-center gap-1.5 text-slate-600">
             <i className="h-2 w-2 rounded-full" style={{ backgroundColor: CHART_COLORS[index] }} />
@@ -149,7 +149,7 @@ const IntradayCombinedChart = ({ values }) => {
         <span>{formatKstTime(points[0].time)}</span>
         <span>{formatKstTime(points.at(-1).time)}</span>
       </div>
-    </>
+    </div>
   );
 };
 
