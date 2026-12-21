@@ -274,17 +274,17 @@ export default function InvestorTrendsTab({
             ) : null}
             {intraday ? (
               <div className="max-h-[226px] overflow-auto">
-                <table className="w-full min-w-[1120px] text-right text-[11px] sm:text-xs">
-                  <thead className="sticky top-0 z-20 bg-slate-800 text-slate-200">
-                    <tr>
-                      <th rowSpan="2" colSpan="2" className="sticky left-0 z-30 bg-slate-900 px-3 py-2 text-center font-black">구분</th>
+                <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-right text-[11px] sm:text-xs">
+                  <thead className="sticky top-0 z-40 bg-slate-800 text-slate-200">
+                    <tr className="h-10">
+                      <th rowSpan="2" colSpan="2" className="sticky left-0 z-50 h-20 min-w-44 bg-slate-900 px-3 py-2 text-center font-black">구분</th>
                       {KIS_COLUMNS.slice(0, 3).map(([, label]) => (
-                        <th key={label} rowSpan="2" className="px-2 py-2 text-center font-black whitespace-nowrap">{label}</th>
+                        <th key={label} rowSpan="2" className="h-20 px-2 py-2 text-center font-black whitespace-nowrap">{label}</th>
                       ))}
                       <th colSpan={KIS_COLUMNS.length - 4} className="px-2 py-1 text-center font-black">기관</th>
-                      <th rowSpan="2" className="px-2 py-2 text-center font-black whitespace-nowrap">기타</th>
+                      <th rowSpan="2" className="h-20 px-2 py-2 text-center font-black whitespace-nowrap">기타</th>
                     </tr>
-                    <tr>
+                    <tr className="h-10">
                       {KIS_COLUMNS.slice(3, -1).map(([, label]) => (
                         <th key={label} className="px-2 py-2 text-center font-black whitespace-nowrap">{label}</th>
                       ))}
@@ -297,9 +297,9 @@ export default function InvestorTrendsTab({
                       const isLightRow = isCumulative || session === "정규장";
                       const rowBackground = isLightRow ? "bg-white" : "bg-slate-950";
                       return (
-                      <tr key={`${row.session || "interval"}-${row.time}`} className={`border-t ${isLightRow ? "border-slate-200" : "border-white/10"} ${rowBackground} ${isCumulative ? "sticky top-[64px] z-20" : ""}`}>
-                        <th className={`sticky left-0 ${isLightRow ? "z-30 text-slate-800" : "z-10 text-slate-200"} px-3 py-2 text-center font-bold ${rowBackground}`}>{isCumulative ? "-" : formatKstTime(row.time)}</th>
-                        <td className={`px-2 py-2 text-center font-bold ${isCumulative ? "text-rose-500" : "text-cyan-600"}`}>{session}</td>
+                      <tr key={`${row.session || "interval"}-${row.time}`} className={`border-t ${isLightRow ? "border-slate-200" : "border-white/10"} ${rowBackground} ${isCumulative ? "sticky top-20 z-30" : ""}`}>
+                        <th className={`sticky left-0 w-[88px] min-w-[88px] border-r ${isLightRow ? "z-40 border-slate-200 text-slate-800" : "z-20 border-white/10 text-slate-200"} px-3 py-2 text-center font-bold ${rowBackground}`}>{isCumulative ? "-" : formatKstTime(row.time)}</th>
+                        <td className={`sticky left-[88px] w-[88px] min-w-[88px] border-r ${isLightRow ? "z-40 border-slate-200" : "z-20 border-white/10"} px-2 py-2 text-center font-bold ${rowBackground} ${isCumulative ? "text-rose-500" : "text-cyan-600"}`}>{session}</td>
                         {KIS_COLUMNS.map(([key]) => (
                           <td key={key} className={`px-2 py-2 font-black ${row.values[key] === null ? "text-slate-500" : amountTone(row.values[key])}`}>
                             {row.values[key] === null ? "-" : formatKisAmount(row.values[key])}
