@@ -509,7 +509,7 @@ export default function StockManagerUltimateV39_11() {
             Number.isFinite(Number(item.changePercent)),
         );
         if (nightFutures) {
-          const capturedAt = new Date().toISOString();
+          const capturedAt = nightFutures.capturedAt || new Date().toISOString();
           localStorage.setItem(
             KOSPI200_NIGHT_FUTURES_CACHE_KEY,
             JSON.stringify({

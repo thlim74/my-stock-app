@@ -34,7 +34,11 @@ const emptyItem = (key, name) => ({
   isUp: null,
 });
 
-const toNumber = (value) => Number(String(value ?? "").replace(/,/g, ""));
+const toNumber = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(String(value).replace(/,/g, ""));
+  return Number.isFinite(number) ? number : null;
+};
 
 const toQuoteItem = (source, key, name) => {
   const value = toNumber(source?.closePriceRaw ?? source?.closePrice);
@@ -42,7 +46,7 @@ const toQuoteItem = (source, key, name) => {
     source?.fluctuationsRatioRaw ?? source?.fluctuationsRatio,
   );
 
-  if (!Number.isFinite(value) || !Number.isFinite(changePercent)) {
+  if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(changePercent)) {
     return emptyItem(key, name);
   }
 
@@ -96,10 +100,16 @@ const fetchNasdaq100Futures = async () => {
     const data = await fetchJson(
       "https://stock.naver.com/api/polling/worldstock/futures?reutersCodes=NQcv1",
     );
-    return toQuoteItem(data?.datas?.[0], "nasdaq100Futures", "NASDAQ 100 FUTURES");
+    const naverQuote = toQuoteItem(data?.datas?.[0], "nasdaq100Futures", "NASDAQ 100 FUTURES");
+    if (Number.isFinite(naverQuote.value) && naverQuote.value > 0) return naverQuote;
   } catch (_error) {
-    return emptyItem("nasdaq100Futures", "NASDAQ 100 FUTURES");
+    // Naver's futures feed can be empty outside its publishing window.
   }
+  return fetchYahooItem({
+    key: "nasdaq100Futures",
+    name: "NASDAQ 100 FUTURES",
+    code: "NQ=F",
+  });
 };
 
 const fetchYahooItem = async (item) => {
@@ -130,6 +140,7 @@ const fetchKospi200NightFutures = async () => {
       value: quote.value,
       changePercent: quote.changePercent,
       isUp: quote.changePercent >= 0,
+      capturedAt: quote.capturedAt ?? null,
     };
   } catch (_error) {
     return emptyItem("kospi200NightFutures", "KOSPI 200 FUTURES");
