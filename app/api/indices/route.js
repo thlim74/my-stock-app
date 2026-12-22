@@ -131,6 +131,38 @@ const fetchYahooItem = async (item) => {
   }
 };
 
+const fetchTradingViewKospi200Futures = async () => {
+  try {
+    const response = await fetch("https://scanner.tradingview.com/global/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...COMMON_HEADERS },
+      body: JSON.stringify({
+        symbols: { tickers: ["KRX:K2I1!"], query: { types: [] } },
+        columns: ["close", "change"],
+      }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`TradingView quote request failed: ${response.status}`);
+    const payload = await response.json();
+    const values = payload?.data?.[0]?.d;
+    const value = toNumber(values?.[0]);
+    const changePercent = toNumber(values?.[1]);
+    if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(changePercent)) {
+      throw new Error("TradingView KOSPI 200 futures quote is unavailable");
+    }
+    return {
+      key: "kospi200NightFutures",
+      name: "KOSPI 200 FUTURES",
+      value,
+      changePercent,
+      isUp: changePercent >= 0,
+      source: "TradingView 20분 지연 시세",
+    };
+  } catch (_error) {
+    return emptyItem("kospi200NightFutures", "KOSPI 200 FUTURES");
+  }
+};
+
 const fetchKospi200NightFutures = async () => {
   try {
     const quote = await fetchKisKospi200FuturesQuote();
@@ -141,9 +173,10 @@ const fetchKospi200NightFutures = async () => {
       changePercent: quote.changePercent,
       isUp: quote.changePercent >= 0,
       capturedAt: quote.capturedAt ?? null,
+      source: "한국투자증권",
     };
   } catch (_error) {
-    return emptyItem("kospi200NightFutures", "KOSPI 200 FUTURES");
+    return fetchTradingViewKospi200Futures();
   }
 };
 

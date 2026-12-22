@@ -219,6 +219,7 @@ export default function StockManagerUltimateV39_11() {
     kospi200NightFutures: 0,
   });
   const [kospi200NightFuturesAsOf, setKospi200NightFuturesAsOf] = useState(null);
+  const [kospi200NightFuturesSource, setKospi200NightFuturesSource] = useState(null);
   const [investorTrendData, setInvestorTrendData] = useState(null);
   const [investorTrendLoading, setInvestorTrendLoading] = useState(false);
   const [investorTrendError, setInvestorTrendError] = useState(false);
@@ -519,6 +520,7 @@ export default function StockManagerUltimateV39_11() {
             }),
           );
           setKospi200NightFuturesAsOf(capturedAt);
+          setKospi200NightFuturesSource(nightFutures.source || null);
         }
         setLastUpdate(new Date().toLocaleTimeString());
       } catch (_error) {
@@ -609,6 +611,7 @@ export default function StockManagerUltimateV39_11() {
           setLiveTicks((previous) => ({ ...previous, kospi200NightFutures: value }));
           setIndexChangePercents((previous) => ({ ...previous, kospi200NightFutures: changePercent }));
           setKospi200NightFuturesAsOf(capturedAt);
+          setKospi200NightFuturesSource("한국투자증권");
           localStorage.setItem(
             KOSPI200_NIGHT_FUTURES_CACHE_KEY,
             JSON.stringify({ value, changePercent, capturedAt }),
@@ -2081,7 +2084,11 @@ export default function StockManagerUltimateV39_11() {
         d: getChangeStr(indexChangePercents.kospi200NightFutures),
         up: indexChangePercents.kospi200NightFutures >= 0,
         available: hasMarketValue(liveTicks.kospi200NightFutures),
-        asOf: kospi200NightFuturesAsOf ? `야간 ${formatKoreanQuoteTime(kospi200NightFuturesAsOf)} 기준` : null,
+        asOf: kospi200NightFuturesSource?.includes("지연")
+          ? kospi200NightFuturesSource
+          : kospi200NightFuturesAsOf
+            ? `야간 ${formatKoreanQuoteTime(kospi200NightFuturesAsOf)} 기준`
+            : null,
         unavailableLabel: isKoreanNightFuturesSession()
           ? "야간 시세 연결 중"
           : "야간장 종료",
@@ -2113,7 +2120,7 @@ export default function StockManagerUltimateV39_11() {
         up: indexChangePercents.exchangeRate >= 0,
       },
     ],
-    [liveTicks, indexChangePercents, kospi200NightFuturesAsOf],
+    [liveTicks, indexChangePercents, kospi200NightFuturesAsOf, kospi200NightFuturesSource],
   );
 
   // [조회] 버튼 핸들러 연결
